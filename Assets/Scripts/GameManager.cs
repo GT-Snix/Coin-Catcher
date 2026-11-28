@@ -10,11 +10,15 @@ public class GameManager : MonoBehaviour
     public static int Score { get; private set; }
     public static int Lives { get; private set; }
     public static bool IsGameOver { get; private set; }
+    public static int HighScore { get; private set; }
+    public static bool NewBest { get; private set; }
+
+    const string HighScoreKey = "HighScore";
 
     static GameManager instance;
 
     float hitFlashUntil;
-    GUIStyle hudStyle, titleStyle, textStyle;
+    GUIStyle hudStyle, bestStyle, titleStyle, textStyle;
     Texture2D heartTexture;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -29,6 +33,7 @@ public class GameManager : MonoBehaviour
     void Awake()
     {
         instance = this;
+        HighScore = PlayerPrefs.GetInt(HighScoreKey, 0);
         ResetState();
         heartTexture = CreateHeartTexture(64);
     }
@@ -58,6 +63,14 @@ public class GameManager : MonoBehaviour
         {
             Lives = 0;
             IsGameOver = true;
+
+            NewBest = Score > HighScore;
+            if (NewBest)
+            {
+                HighScore = Score;
+                PlayerPrefs.SetInt(HighScoreKey, HighScore);
+                PlayerPrefs.Save();
+            }
         }
     }
 
@@ -66,11 +79,12 @@ public class GameManager : MonoBehaviour
         Score = 0;
         Lives = MaxLives;
         IsGameOver = false;
+        NewBest = false;
     }
 
     void Restart()
     {
-        foreach (FallingObject obj in FindObjectsByType<FallingObject>(FindObjectsSortMode.None))
+        foreach (FallingObject obj in FindObjectsByType<FallingObject>())
         {
             Destroy(obj.gameObject);
         }
@@ -87,6 +101,7 @@ public class GameManager : MonoBehaviour
 
         // Coins counter
         GUI.Label(new Rect(20, 15, 400, fontSize * 1.5f), "Coins: " + Score, hudStyle);
+        GUI.Label(new Rect(Screen.width - 420, 15, 400, fontSize * 1.5f), "Best: " + Mathf.Max(Score, HighScore), bestStyle);
 
         // Hearts (lost hearts are drawn faded)
         float heartSize = fontSize * 1.1f;
@@ -111,7 +126,8 @@ public class GameManager : MonoBehaviour
 
             float w = Screen.width, h = Screen.height;
             GUI.Label(new Rect(0, h * 0.30f, w, h * 0.15f), "GAME OVER", titleStyle);
-            GUI.Label(new Rect(0, h * 0.47f, w, h * 0.08f), "Score: " + Score, textStyle);
+            string scoreLine = NewBest ? "New best: " + Score + "!" : "Score: " + Score + "   (Best: " + HighScore + ")";
+            GUI.Label(new Rect(0, h * 0.47f, w, h * 0.08f), scoreLine, textStyle);
             GUI.Label(new Rect(0, h * 0.58f, w, h * 0.08f), "Press SPACE to restart", textStyle);
         }
     }
@@ -133,6 +149,7 @@ public class GameManager : MonoBehaviour
         titleStyle.normal.textColor = new Color(1f, 0.3f, 0.25f);
 
         textStyle = new GUIStyle(hudStyle) { alignment = TextAnchor.MiddleCenter };
+        bestStyle = new GUIStyle(hudStyle) { alignment = TextAnchor.UpperRight };
     }
 
     static void DrawOverlay(Color color)

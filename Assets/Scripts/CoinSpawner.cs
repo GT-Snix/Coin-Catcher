@@ -17,6 +17,15 @@ public class CoinSpawner : MonoBehaviour
     [Range(0f, 1f)] public float bombChance = 0.25f;
     public float bombSize = 0.7f;
 
+    [Header("Gems (rare, worth 5)")]
+    [Range(0f, 1f)] public float gemChance = 0.07f;
+    public float gemSize = 0.5f;
+    public Color gemColor = new Color(0.3f, 0.95f, 1f, 1f);
+
+    [Header("Difficulty ramp (speeds up as score grows)")]
+    public float rampPerCoin = 0.02f;   // +2% speed per point
+    public float maxRamp = 2f;          // never more than 2x
+
     [Header("Coin look")]
     public float coinSize = 0.6f;
     public Color coinColor = new Color(1f, 0.85f, 0.1f, 1f);
@@ -52,16 +61,21 @@ public class CoinSpawner : MonoBehaviour
 
         if (Time.time >= nextSpawnTime)
         {
-            if (Random.value < bombChance) Spawn<Bomb>("Bomb", bombSprite, Color.white, bombSize);
+            float roll = Random.value;
+            if (roll < bombChance) Spawn<Bomb>("Bomb", bombSprite, Color.white, bombSize);
+            else if (roll < bombChance + gemChance) Spawn<Gem>("Gem", coinSprite, gemColor, gemSize);
             else Spawn<Coin>("Coin", coinSprite, coinColor, coinSize);
 
             ScheduleNext();
         }
     }
 
+    // 1 at the start, grows with score, capped at maxRamp.
+    float Ramp => Mathf.Min(1f + GameManager.Score * rampPerCoin, maxRamp);
+
     void ScheduleNext()
     {
-        nextSpawnTime = Time.time + Random.Range(minSpawnDelay, maxSpawnDelay);
+        nextSpawnTime = Time.time + Random.Range(minSpawnDelay, maxSpawnDelay) / Ramp;
     }
 
     void Spawn<T>(string name, Sprite sprite, Color tint, float size) where T : FallingObject
@@ -83,7 +97,8 @@ public class CoinSpawner : MonoBehaviour
         sr.sortingOrder = 1; // draw in front of the platform
 
         T falling = obj.AddComponent<T>();
-        falling.fallSpeed = Random.Range(minFallSpeed, maxFallSpeed);
+        falling.fallSpeed = Random.Range(minFallSpeed, maxFallSpeed) * Ramp;
+        if (falling is Gem) falling.fallSpeed *= 1.3f;
         falling.destroyY = camPos.y - halfHeight - size;
     }
 
